@@ -1,0 +1,64 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Smart Stick</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+</head>
+<body style="text-align:center;font-family:Arial">
+  <h2>AI SMART BLIND STICK</h2>
+  <button onclick="start()">START CAMERA</button><br><br>
+  <video id="cam" autoplay playsinline muted width="90%"></video>
+  <h2 id="result">Waiting...</h2>
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/e_vznvy31/";
+let model, video, previous = "";
+
+async function start() {
+  model = await tmImage.load(
+    URL + "model.json",
+    URL + "metadata.json"
+  );
+
+  video = document.getElementById("cam");
+  let stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" } },
+    audio: false
+  });
+
+  video.srcObject = stream;
+  await video.play();
+  scan();
+}
+
+async function scan() {
+  let results = await model.predict(video);
+  results.sort((a,b) => b.probability - a.probability);
+  let best = results[0];
+
+  if (best.probability > 0.85 &&
+      best.className != "Other") {
+    document.getElementById("result").innerHTML =
+      best.className + " detected";
+
+    if (previous != best.className) {
+      let voice = new SpeechSynthesisUtterance(
+        best.className + " detected"
+      );
+      voice.lang = "en-IN";
+      speechSynthesis.cancel();
+      speechSynthesis.speak(voice);
+      previous = best.className;
+    }
+  } else {
+    document.getElementById("result").innerHTML =
+      "Object not recognized";
+    previous = "";
+  }
+
+  setTimeout(scan, 700);
+}
+</script>
+</body>
+</html>
